@@ -466,7 +466,7 @@
 
   /* =================================================================
      INTERACTIONS — les cases se soulèvent avec une ombre au survol
-     (ordinateur) et s'enfoncent légèrement à l'appui (téléphone).
+     (ordinateur) et quand le doigt les touche (iPad, téléphone).
      Seuls la position, l'ombre et les couleurs s'animent : c'est ce
      qui reste fluide, même sur un téléphone modeste.
      ================================================================= */
@@ -492,10 +492,22 @@
     tbody tr:hover>td:first-child{box-shadow:inset 2px 0 0 var(--accent)}
   }
 
-  /* Appui (souris et doigt) : la case s'enfonce légèrement */
+  /* Appui (souris et doigt) : le bouton s'enfonce légèrement */
   button:not(:disabled):active,.model:active,label.q-opt:active{transform:scale(.98);transition-duration:.08s}
   nav.tabs button:active{transform:none}
   nav.steps button:active{transform:scale(.96)}
+
+  /* Écrans tactiles (iPad, téléphone) : la case touchée se soulève avec son ombre,
+     comme au survol de la souris. La classe .appui est posée par le script d'interface. */
+  .card.appui{box-shadow:var(--shadow-card-h)}
+  .stat.appui,.ins-card.appui{transform:translateY(-3px);border-color:var(--bord-2);box-shadow:var(--shadow-hover)}
+  .row.appui{transform:translateY(-2px);border-color:var(--bord-2);box-shadow:inset 2px 0 0 var(--accent),var(--shadow-hover)}
+  .ins-card .row.appui{transform:none;box-shadow:none}
+  .model.appui,label.q-opt.appui{transform:translateY(-2px);border-color:var(--bord-2);box-shadow:var(--shadow-hover)}
+  .model.sel.appui,label.q-opt.sel.appui{box-shadow:inset 3px 0 0 var(--accent),var(--shadow-hover)}
+  input.appui,select.appui{transform:translateY(-1px);box-shadow:0 8px 16px -10px rgba(0,0,0,.30)}
+  .btn-ghost.appui,.btn-danger.appui,.btn-primary.appui,.del.appui,.add-btn.appui,.row-hint button.appui{transform:translateY(-1px);box-shadow:var(--shadow-btn)}
+  .btn-group>button.appui{z-index:1}
 
   /* Écrans tactiles : un liseré rouge apparaît sous le doigt */
   @media (hover:none),(pointer:coarse){
@@ -511,7 +523,12 @@
     .workspace{margin:0;padding:0} main{padding:0;max-width:none}
     body{background:#fff} .card{box-shadow:none;break-inside:avoid}
   }
-  @media (prefers-reduced-motion: reduce){ *{animation:none!important;transition:none!important} *:hover,*:active,*:focus{transform:none!important} }
+  /* « Réduire les animations » activé sur l'appareil : plus aucun déplacement,
+     mais l'ombre et les couleurs changent toujours, en fondu */
+  @media (prefers-reduced-motion: reduce){
+    @keyframes fade{from{opacity:0}to{opacity:1}}
+    *:hover,*:active,*:focus,.appui{transform:none!important}
+  }
 </style>
 </head>
 <body>
@@ -3268,6 +3285,32 @@ window.addEventListener('DOMContentLoaded',init);
   if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
     window.addEventListener('load',()=>{ navigator.serviceWorker.register('sw.js').catch(()=>{}); });
   }
+
+  // 6) Écrans tactiles : pas de survol sur iPad ou téléphone, donc la case touchée
+  //    reçoit la classe « appui » (elle se soulève), puis la perd peu après le relâchement.
+  //    L'écouteur « touchstart » vide permet aussi à Safari (iOS) d'afficher les effets d'appui.
+  document.addEventListener('touchstart',()=>{},{passive:true});
+  const CIBLES=['.card','.ins-card','.stat,.model,label.q-opt','.row','button,select,input:not([type=checkbox]):not([type=radio])'];
+  let depart=null, posees=[], minuterie=0;
+  const retirer=()=>{ clearTimeout(minuterie); posees.forEach(c=>c.classList.remove('appui')); posees=[]; depart=null; };
+  const poser=()=>{ if(depart && !posees.length) depart.cibles.forEach(c=>{ c.classList.add('appui'); posees.push(c); }); };
+  document.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='mouse' || !e.isPrimary || !(e.target instanceof Element)) return;
+    retirer();
+    const cibles=CIBLES.map(s=>e.target.closest(s)).filter(Boolean);
+    if(!cibles.length) return;
+    depart={x:e.clientX,y:e.clientY,cibles};
+    minuterie=setTimeout(poser,60);   // court délai : faire défiler la page ne fait pas clignoter les cases
+  },{passive:true});
+  document.addEventListener('pointermove',e=>{
+    if(depart && e.pointerType!=='mouse' && Math.hypot(e.clientX-depart.x,e.clientY-depart.y)>10) retirer();
+  },{passive:true});
+  document.addEventListener('pointercancel',retirer,{passive:true});
+  document.addEventListener('pointerup',e=>{
+    if(!depart || e.pointerType==='mouse') return;
+    clearTimeout(minuterie); poser();
+    const d=depart; minuterie=setTimeout(()=>{ if(depart===d) retirer(); },320);
+  },{passive:true});
 })();
 </script>
 </body>

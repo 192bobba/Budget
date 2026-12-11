@@ -1163,7 +1163,7 @@
         <div>
           <label>Autres déductions / an (CHF)</label>
           <input type="number" id="i_deductions" value="0" oninput="calc()">
-          <div class="inline-help">Frais pro, trajets, intérêts, pensions…</div>
+          <div class="inline-help">Trajets, repas, intérêts, pensions… Les frais professionnels forfaitaires et les primes d'assurance sont déjà déduits automatiquement.</div>
         </div>
         <div>
           <label>Taux cantonal + communal estimé (%)</label>
@@ -1192,7 +1192,7 @@
     <div class="card">
       <h2>📉 Estimation de vos impôts</h2>
       <div class="grid g4">
-        <div class="stat"><div class="lbl">Revenu imposable</div><div class="val" id="i_imposable">–</div></div>
+        <div class="stat"><div class="lbl">Revenu imposable</div><div class="val" id="i_imposable">–</div><div class="small muted" id="i_imposableSub"></div></div>
         <div class="stat"><div class="lbl">Impôt fédéral (IFD)</div><div class="val" id="i_ifd">–</div></div>
         <div class="stat"><div class="lbl">Impôt cantonal & communal</div><div class="val" id="i_cc">–</div></div>
         <div class="stat red"><div class="lbl">Total impôts / an</div><div class="val" id="i_total">–</div></div>
@@ -1405,6 +1405,9 @@ const LEGAL={
     seuilEntree:22680, deductionCoordination:26460, salaireMax:90720,
     tauxConversionMin:6.8,                 // % (minimum légal sur la part obligatoire)
     tauxInteretMin:1.25,                   // % en 2026 ; 2,0 % dès le 1.1.2027 (décision du Conseil fédéral du 4.11.2026)
+    salaireCoordMin:3780,                  // salaire coordonné minimal
+    // Bonifications de vieillesse minimales (art. 16 LPP), en % du salaire coordonné : [âge dès, taux]
+    bonifications:[[25,7],[35,10],[45,15],[55,18]],
     blocageRachatAns:3                     // pas de retrait en capital dans les 3 ans qui suivent un rachat (art. 79b LPP)
   },
   pilier3a:{
@@ -1412,15 +1415,23 @@ const LEGAL={
     avecCaisse:7258, sansCaissePct:20, sansCaisseMax:36288
   },
   impots:{
-    // Impôt fédéral direct (barème art. 36 LIFD) : [seuil, impôt au seuil, taux marginal %] — valeurs ~2024, À VÉRIFIER pour 2026
-    ifdSeul:[[0,0,0],[14800,0,0.77],[32200,134.05,0.88],[42200,222.05,2.64],[56200,591.65,2.97],
-      [73900,1117.30,5.94],[79600,1455.85,6.60],[105500,3165.25,8.80],[137300,5963.65,11.00],[179400,10594.65,13.20]],
-    ifdSeulPlafond:783200,                 // au-delà : 11,5 % du revenu
-    ifdCouple:[[0,0,0],[28800,0,1],[51400,226,2],[59000,378,3],[76100,891,4],[92400,1543,5],
-      [107600,2303,6],[121200,3119,7],[133400,3973,8],[143800,4805,9],[152500,5588,10],
-      [159700,6308,11],[165400,6935,12],[169700,7451,13]],
-    ifdCouplePlafond:901800,
-    deductionEnfant:6700                   // déduction indicative par enfant (IFD) — À VÉRIFIER
+    // Impôt fédéral direct 2026 (barèmes art. 36 LIFD) : [seuil, impôt au seuil, taux marginal %].
+    // Source : AFC, circulaire 2-215-D-2025 (barèmes et déductions 2025/2026).
+    ifdSeul:[[0,0,0],[15200,0,0.77],[33200,138.60,0.88],[43500,229.20,2.64],[58000,612.00,2.97],
+      [76200,1152.50,5.94],[82100,1502.95,6.60],[108900,3271.75,8.80],[141500,6140.55,11.00],[185100,10936.55,13.20]],
+    ifdSeulPlafond:794000,                 // au-delà : 11,5 % du revenu
+    // Barème « familles » (art. 36 al. 2) : couples mariés ET personnes seules qui vivent avec leurs enfants
+    ifdCouple:[[0,0,0],[29700,0,1],[53400,237,2],[61300,395,3],[79100,929,4],[94900,1561,5],
+      [108700,2251,6],[120600,2965,7],[130500,3658,8],[138400,4290,9],[144300,4821,10],
+      [148300,5221,11],[150400,5452,12],[152400,5692,13]],
+    ifdCouplePlafond:941400,
+    deductionEnfant:6800,                  // déduction par enfant (art. 35 LIFD), 2025/2026
+    reductionEnfant:263,                   // réduction du montant d'IFD par enfant (art. 36 al. 2bis), 2025/2026
+    // Déductions forfaitaires appliquées automatiquement (IFD 2025/2026)
+    fraisProPct:3, fraisProMin:2000, fraisProMax:4000,      // frais professionnels forfaitaires, sur le salaire net
+    primesSeul:1800, primesCouple:3700,                     // primes d'assurance (avec 2e pilier / 3a)
+    primesSeulSans:2700, primesCoupleSans:5550,             // primes d'assurance (sans 2e pilier ni 3a)
+    primesEnfant:700                                        // par enfant
   },
   immo:{
     // Pratique des banques suisses (directives ASB / FINMA) — hypothèses usuelles, varient selon la banque
@@ -1739,10 +1750,23 @@ function computeLPP(C){
   // Avoir à 65 ans : celui du certificat ; sinon déduit de la rente ; sinon avoir actuel + intérêts (sans nouvelles cotisations)
   let avoir65=num(L.avoir65), estime=false;
   if(!avoir65 && num(L.rente65)>0) avoir65=num(L.rente65)/(conv/100);
-  if(!avoir65 && avoir>0){ avoir65=avoir*Math.pow(1+i/100, ans65||0); estime=true; }
+  let avecBonif=false;
+  if(!avoir65 && avoir>0){
+    // Estimation : intérêts + bonifications de vieillesse minimales légales sur le salaire actuel (supposé constant)
+    const LP=LEGAL.lpp, brut=num(C.brutAnnuel);
+    const coord = state.pilierCfg.type!=='sans' && brut>=LP.seuilEntree
+      ? Math.max(LP.salaireCoordMin, Math.min(brut,LP.salaireMax)-LP.deductionCoordination) : 0;
+    avoir65=avoir;
+    if(C.age!=null) for(let a=C.age; a<ref; a++){
+      const t=LP.bonifications.reduce((v,[des,taux])=>a>=des?taux:v,0);
+      avoir65 = avoir65*(1+i/100) + coord*t/100;
+    }
+    avecBonif = coord>0 && C.age!=null && C.age<ref;
+    estime=true;
+  }
   const renteAn = num(L.rente65)>0 ? num(L.rente65) : avoir65*conv/100;
   const ecoRachat = x => C.ecoDeduction(x); // économie d'impôt d'une déduction x sur une année
-  return {avoir,avoir65,estime,conv,i,ans65,renteAn,rachatMax:num(L.rachatMax),ecoRachat,
+  return {avoir,avoir65,estime,avecBonif,conv,i,ans65,renteAn,rachatMax:num(L.rachatMax),ecoRachat,
     saisi: avoir>0||num(L.avoir65)>0||num(L.rente65)>0};
 }
 function renderLPP(C){
@@ -1756,7 +1780,9 @@ function renderLPP(C){
   let note='';
   if(state.pilierCfg.type==='sans') note+=`<div class="warn">Vous avez indiqué ne pas avoir de caisse de pension (onglet 🌳 3ᵉ pilier) : cette page ne s'applique que si vous êtes affilié·e à une caisse.</div>`;
   if(!R.saisi) note+=`<div class="info">Renseignez au moins l'avoir de vieillesse actuel pour obtenir une estimation.</div>`;
-  else if(R.estime) note+=`<p class="small muted">Avoir à 65 ans estimé à partir de l'avoir actuel et des intérêts, <b>sans vos futures cotisations</b> : il est donc sous-estimé. Indiquez celui du certificat pour plus de précision.</p>`;
+  else if(R.estime) note+= R.avecBonif
+    ? `<p class="small muted">Avoir à 65 ans estimé à partir de l'avoir actuel, des intérêts et des <b>cotisations minimales légales</b> sur votre salaire actuel. Beaucoup de caisses versent davantage : indiquez le chiffre de votre certificat pour plus de précision.</p>`
+    : `<p class="small muted">Avoir à 65 ans estimé à partir de l'avoir actuel et des intérêts, <b>sans vos futures cotisations</b> : il est donc sous-estimé. Indiquez celui du certificat pour plus de précision.</p>`;
   document.getElementById('lpp_oNote').innerHTML=note;
 
   /* --- Simulateur de rachat --- */
@@ -2488,15 +2514,27 @@ function onCantonChange(){
   calc();
 }
 // Impôt fédéral direct (barème dans LEGAL.impots) — estimation
-function ifd(taxable, statut){
+function ifd(taxable, statut, enfants){
   if(taxable<=0) return 0;
   const L=LEGAL.impots;
-  const couple=statut==='couple';
-  if(taxable>(couple?L.ifdCouplePlafond:L.ifdSeulPlafond)) return taxable*0.115;
-  const b=couple?L.ifdCouple:L.ifdSeul; // [seuil, impôt de base au seuil, taux marginal %]
-  let r=b[0];
-  for(const row of b){ if(taxable>=row[0]) r=row; else break; }
-  return r[1] + (taxable-r[0])*r[2]/100;
+  if(enfants==null) enfants=Math.max(0,Math.round(num(state.impots&&state.impots.enfants)));
+  const famille=statut==='couple' || enfants>0;   // un parent seul avec enfants a droit au barème « familles »
+  let impot;
+  if(taxable>=(famille?L.ifdCouplePlafond:L.ifdSeulPlafond)) impot=taxable*0.115;
+  else {
+    const b=famille?L.ifdCouple:L.ifdSeul; // [seuil, impôt de base au seuil, taux marginal %]
+    let r=b[0];
+    for(const row of b){ if(taxable>=row[0]) r=row; else break; }
+    impot=r[1] + (taxable-r[0])*r[2]/100;
+  }
+  return Math.max(0, impot - enfants*L.reductionEnfant);
+}
+// Déductions forfaitaires automatiques (frais professionnels + primes d'assurance)
+function deductionsForfait(salaireNetAn, statut, enfants){
+  const L=LEGAL.impots, couple=statut==='couple', sans=state.pilierCfg&&state.pilierCfg.type==='sans';
+  const fraisPro = salaireNetAn>0 ? Math.min(salaireNetAn, L.fraisProMax, Math.max(L.fraisProMin, salaireNetAn*L.fraisProPct/100)) : 0;
+  const primes = (couple ? (sans?L.primesCoupleSans:L.primesCouple) : (sans?L.primesSeulSans:L.primesSeul)) + enfants*L.primesEnfant;
+  return {fraisPro, primes, total:fraisPro+primes};
 }
 function taxTotal(taxable, statut, tauxCC){
   return ifd(taxable,statut) + Math.max(0,taxable)*tauxCC/100;
@@ -2573,7 +2611,10 @@ function calc(){
   const brutAnnuel = brut*mois + prime;
   let netAnnuel, netMois, salaireVerse; // salaireVerse = ce qui arrive réellement chaque mois (sans 13ᵉ ni prime)
   if(state.revenus.netManuel && num(state.revenus.netVal)>0){
-    netMois=num(state.revenus.netVal); netAnnuel=netMois*12; salaireVerse=netMois;
+    // Net saisi = salaire net d'un mois normal : on ajoute le 13ᵉ/14ᵉ salaire, la prime (nette) et les autres revenus
+    const netSal=num(state.revenus.netVal), social=num(state.revenus.social)/100;
+    netAnnuel = netSal*mois + prime*(1-social) + autres*12;
+    netMois = netAnnuel/12; salaireVerse = netSal + autres;
   } else {
     const social=num(state.revenus.social)/100;
     netAnnuel = brutAnnuel*(1-social) + autres*12;
@@ -2607,12 +2648,16 @@ function calc(){
   const deducEnfants=enfants*LEGAL.impots.deductionEnfant; // déduction sociale indicative par enfant
   const autresDe=num(state.impots.deductions);
   const tauxCC=num(state.impots.tauxCanton||CANTONS[state.impots.canton][1]);
-  const taxable=Math.max(0, revImp - versement3a - deducEnfants - autresDe);
+  // Salaire net (hors « autres revenus ») : base des frais professionnels forfaitaires
+  const salaireNetAn = num(state.impots.revenu)>0 ? revImp : Math.max(0, netAnnuel - autres*12);
+  const forfait=deductionsForfait(salaireNetAn, statut, enfants);
+  const taxable=Math.max(0, revImp - versement3a - deducEnfants - forfait.total - autresDe);
   const tIFD=ifd(taxable,statut);
   const tCC=taxable*tauxCC/100;
   const tTot=tIFD+tCC;
   const moyen = revImp>0 ? tTot/revImp*100 : 0;
   setText('i_imposable',CHF(taxable));
+  setText('i_imposableSub', revImp>0 ? `Après déduction automatique des frais professionnels (${CHF(forfait.fraisPro)}) et des primes d'assurance (${CHF(forfait.primes)})` : '');
   setText('i_ifd',CHF(tIFD));
   setText('i_cc',CHF(tCC));
   setText('i_total',CHF(tTot));

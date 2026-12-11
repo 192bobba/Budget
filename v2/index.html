@@ -305,6 +305,23 @@
   .chart-tip{position:absolute;pointer-events:none;background:var(--card);color:var(--txt);border:1px solid var(--bord-2);box-shadow:var(--shadow-pop);
     padding:8px 12px;font-size:13px;white-space:nowrap;transform:translate(-50%,calc(-100% - 12px));display:none;z-index:2}
   .bar-wrap{margin:14px 0}
+  /* Jour de paie : chiffre entre parenthèses avec la liste des postes au survol */
+  .pa-count{font:inherit;color:inherit;background:none;border:0;padding:0 1px;margin:0;cursor:help;
+    text-decoration:underline dotted;text-underline-offset:3px;text-decoration-color:var(--muted)}
+  .pa-count:hover,.pa-count[aria-describedby]{color:var(--txt);text-decoration-color:currentColor}
+  .pa-count:focus-visible{outline:2px solid var(--accent,currentColor);outline-offset:2px}
+  #paTip{position:fixed;left:0;top:0;z-index:1000;max-width:min(340px,calc(100vw - 16px));display:none;
+    background:var(--card);color:var(--txt);border:1px solid var(--bord-2);box-shadow:var(--shadow-pop);
+    padding:10px 12px;font-size:13px;line-height:1.4;pointer-events:auto}
+  #paTip.open{display:block}
+  #paTip .t{font-weight:600;margin-bottom:6px}
+  #paTip ul{list-style:none;margin:0;padding:0}
+  #paTip li{display:flex;gap:14px;justify-content:space-between;align-items:baseline;padding:3px 0}
+  #paTip li>span:first-child{min-width:0;overflow-wrap:anywhere}
+  #paTip li>span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
+  #paTip li small{display:block;color:var(--muted);font-size:12px}
+  .pa-wrap{white-space:nowrap}
+  #paTip .plus,#paTip .f{color:var(--muted);margin-top:4px}
   .grid + .bar-wrap{margin-top:28px;padding-top:24px;border-top:1px solid var(--bord)}
   .bar-track{height:26px;background:var(--surface-2);overflow:hidden;display:flex}
   .bar-seg{height:100%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11.5px;font-weight:600;min-width:0;white-space:nowrap;overflow:hidden;letter-spacing:.02em}
@@ -2861,14 +2878,15 @@ function renderPaie({salaireVerse,extraAnnuel,mois,prime,tTot,versement3a}){
   let solde=salaireVerse;
   const step=(lbl,montant,cls='')=>{ solde+=montant; return `<tr class="${cls}"><td>${lbl}</td><td class="num ${montant<0?'neg':'pos'}">${signed(montant)}</td><td class="num">${CHF(solde)}</td></tr>`; };
   let f=`<tr><td>💰 Salaire net reçu${extraAnnuel>0?' <span class="small muted">(mois normal, sans 13ᵉ ni prime)</span>':''}</td><td class="num pos">${signed(salaireVerse)}</td><td class="num">${CHF(solde)}</td></tr>`;
-  f+=step(`⚡ Prélèvements directs <span class="small muted">(${direct.length})</span>`,-tDirect);
-  f+=step(`🏦 Virement → sous-compte charges <span class="small muted">(${sous.length} facture${sous.length>1?'s':''})</span>`,-tSous);
+  PAIE_GROUPES={direct,sous,courant};
+  f+=step(`⚡ Prélèvements directs <span class="small muted">${paCount('direct',`${direct.length}`)}</span>`,-tDirect);
+  f+=step(`🏦 Virement → sous-compte charges <span class="small muted">${paCount('sous',`${sous.length} facture${sous.length>1?'s':''}`)}</span>`,-tSous);
   f+=step(`🐷 Virement → compte épargne`,-tCash);
   if(state.pilierCfg.pay==='souscompte' && versement3a>0) f+=`<tr><td>🌳 Virement → 3ᵉ pilier <span class="small muted">(inclus dans le sous-compte)</span></td><td class="num">—</td><td class="num">${CHF(solde)}</td></tr>`;
   else f+=step(`🌳 Virement → 3ᵉ pilier`,-v3a);
   const dispo=solde;
   f+=`<tr class="sub"><td>= Disponible pour le mois</td><td class="num"></td><td class="num">${CHF(dispo)}</td></tr>`;
-  f+=step(`💳 Dépenses au fil du mois <span class="small muted">(${courant.length})</span>`,-tCourant);
+  f+=step(`💳 Dépenses au fil du mois <span class="small muted">${paCount('courant',`${courant.length}`)}</span>`,-tCourant);
   const marge=solde;
   f+=`<tr class="total ${marge>=0?'pos':'neg'}"><td>= Marge en fin de mois</td><td class="num"></td><td class="num">${CHF(marge)}</td></tr>`;
   document.getElementById('pa_flow').innerHTML=f;
@@ -2919,6 +2937,65 @@ function renderPaie({salaireVerse,extraAnnuel,mois,prime,tTot,versement3a}){
       <tr class="total"><td>Budget du mois</td><td class="num">${CHF(tCourant)}</td></tr></tbody></table>`
     : vide('Aucune dépense « 💳 Au fil du mois ».');
 }
+// Jour de paie : infobulle sur les chiffres entre parenthèses de la cascade
+let PAIE_GROUPES={direct:[],sous:[],courant:[]};
+const PAIE_TIP={
+  direct:{t:'Charges prélevées directement',f:'Débitées automatiquement du compte salaire (LSV, eBill, ordre de débit).',nom:n=>n+' prélèvement'+(n>1?'s':'')+' direct'+(n>1?'s':'')},
+  sous:{t:'Factures provisionnées sur le sous-compte',f:'Chaque mois, vous mettez de côté leur part mensuelle ; les factures sont payées depuis le sous-compte.',nom:n=>n+' facture'+(n>1?'s':'')+' via le sous-compte'},
+  courant:{t:'Dépenses payées au fil du mois',f:'Payées vous-même au quotidien (carte, Twint, espèces) depuis le compte salaire.',nom:n=>n+' dépense'+(n>1?'s':'')+' au fil du mois'}
+};
+function paCount(g,txt){
+  const n=(PAIE_GROUPES[g]||[]).length;
+  if(!n) return `(${txt})`;
+  return `<span class="pa-wrap">(<button type="button" class="pa-count" data-pa="${g}" aria-label="${esc(PAIE_TIP[g].nom(n))} : voir la liste">${txt}</button>)</span>`;
+}
+(function(){
+  const MAX=5; let tip=null, cible=null, fermeT=0;
+  const lib=f=>(typeof FREQ_LABEL!=='undefined' && FREQ_LABEL[f]) || f;
+  function contenu(g){
+    const l=PAIE_GROUPES[g]||[], d=PAIE_TIP[g];
+    const tri=[...l].sort((a,b)=>b.mensuel-a.mensuel);
+    const li=tri.slice(0,MAX).map(x=>{
+      const det = FREQ[x.freq]<12 ? `<small>${CHF(x.amount)} · ${lib(x.freq).toLowerCase()}</small>` : '';
+      return `<li><span>${esc(x.label)}${det}</span><span>${CHF(x.mensuel)} / mois</span></li>`;
+    }).join('');
+    const reste=tri.length-MAX;
+    return `<div class="t">${d.t}</div><ul>${li}</ul>${reste>0?`<div class="plus">+ ${reste} autre${reste>1?'s':''} (détail plus bas dans l'onglet)</div>`:''}<div class="f">${d.f}</div>`;
+  }
+  function placer(){
+    if(!tip||!cible) return;
+    const r=cible.getBoundingClientRect(), m=8, vw=document.documentElement.clientWidth, vh=document.documentElement.clientHeight;
+    const w=tip.offsetWidth, h=tip.offsetHeight;
+    let top=r.bottom+6; if(top+h>vh-m && r.top-6-h>=m) top=r.top-6-h; top=Math.max(m,Math.min(top,vh-h-m));
+    let left=r.left; left=Math.max(m,Math.min(left,vw-w-m));
+    tip.style.left=left+'px'; tip.style.top=top+'px';
+  }
+  function ouvrir(b){
+    clearTimeout(fermeT);
+    if(cible===b && tip.classList.contains('open')) return;
+    if(!tip){ tip=document.createElement('div'); tip.id='paTip'; tip.setAttribute('role','tooltip'); document.body.appendChild(tip);
+      tip.addEventListener('mouseenter',()=>clearTimeout(fermeT)); tip.addEventListener('mouseleave',()=>fermer(150)); }
+    if(cible && cible!==b) cible.removeAttribute('aria-describedby');
+    cible=b; tip.innerHTML=contenu(b.dataset.pa); tip.classList.add('open'); b.setAttribute('aria-describedby','paTip'); placer();
+  }
+  function fermer(delai){
+    clearTimeout(fermeT);
+    const go=()=>{ if(tip) tip.classList.remove('open'); if(cible) cible.removeAttribute('aria-describedby'); cible=null; };
+    if(delai) fermeT=setTimeout(go,delai); else go();
+  }
+  const btn=e=>e.target.closest && e.target.closest('.pa-count');
+  document.addEventListener('mouseover',e=>{ const b=btn(e); if(b) ouvrir(b); });
+  document.addEventListener('mouseout',e=>{ const b=btn(e); if(b && !b.contains(e.relatedTarget)) fermer(150); });
+  document.addEventListener('focusin',e=>{ const b=btn(e); if(b) ouvrir(b); else if(cible && !(tip&&tip.contains(e.target))) fermer(); });
+  document.addEventListener('focusout',e=>{ if(btn(e)) fermer(150); });
+  document.addEventListener('click',e=>{ const b=btn(e); if(b){ (cible===b && tip.classList.contains('open')) ? fermer() : ouvrir(b); } else if(cible && !(tip&&tip.contains(e.target))) fermer(); });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape' && cible){ fermer(); } });
+  window.addEventListener('scroll',()=>{ if(cible){ if(!document.body.contains(cible)) fermer(); else placer(); } },{passive:true,capture:true});
+  window.addEventListener('resize',()=>{ if(cible) placer(); });
+  // La cascade est redessinée à chaque saisie : on ferme si le chiffre a disparu
+  const obs=()=>{ const fl=document.getElementById('pa_flow'); if(fl) new MutationObserver(()=>{ if(cible && !document.body.contains(cible)) fermer(); }).observe(fl,{childList:true}); };
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',obs); else obs();
+})();
 function save0(){ localStorage.setItem(LS_KEY, JSON.stringify(state)); }
 function setText(id,v){const e=document.getElementById(id); if(e)e.textContent=v;}
 function esc(s){return (s||"").replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}

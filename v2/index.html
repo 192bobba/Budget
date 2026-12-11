@@ -1166,9 +1166,9 @@
           <div class="inline-help">Trajets, repas, intérêts, pensions… Les frais professionnels forfaitaires et les primes d'assurance sont déjà déduits automatiquement.</div>
         </div>
         <div>
-          <label>Taux cantonal + communal estimé (%)</label>
-          <input type="number" id="i_tauxCanton" step="0.1" oninput="calc()">
-          <div class="inline-help">Pré-rempli selon le canton — ajustable</div>
+          <label>Impôt de votre commune par rapport au chef-lieu (%)</label>
+          <input type="number" id="i_communePct" step="1" min="0" placeholder="100" oninput="calc()">
+          <div class="inline-help">Le calcul suit le barème progressif 2026 du chef-lieu du canton. Si votre commune est moins chère, indiquez par exemple 90 %.</div>
         </div>
       </div>
       <hr class="hr">
@@ -1201,7 +1201,7 @@
         <div class="stat blue"><div class="lbl">Taux d'imposition moyen</div><div class="val" id="i_moyen">–</div></div>
         <div class="stat"><div class="lbl">Soit par mois (provision)</div><div class="val" id="i_mois">–</div></div>
       </div>
-      <div class="warn">⚠️ Estimation indicative uniquement. Les barèmes cantonaux et communaux varient fortement (coefficient communal, déductions spécifiques). Vérifiez avec le calculateur officiel de votre canton ou de l'<a href="https://www.estv.admin.ch/estv/fr/accueil/afc/calculateurs-d-impots.html" target="_blank" rel="noopener">AFC</a>.</div>
+      <div class="warn">⚠️ Estimation indicative. L'impôt cantonal et communal suit le barème progressif 2026 du chef-lieu de votre canton (source : calculateur de l'AFC), sans impôt ecclésiastique ; les déductions propres à chaque canton ne sont pas toutes prises en compte. Vérifiez avec le calculateur officiel de votre canton ou de l'<a href="https://www.estv.admin.ch/estv/fr/accueil/afc/calculateurs-d-impots.html" target="_blank" rel="noopener">AFC</a>.</div>
     </div>
   </section>
 
@@ -1433,6 +1433,43 @@ const LEGAL={
     primesSeulSans:2700, primesCoupleSans:5550,             // primes d'assurance (sans 2e pilier ni 3a)
     primesEnfant:700                                        // par enfant
   },
+  cantonal:{
+    // Impôt cantonal + communal + impôt personnel 2026, au chef-lieu de chaque canton, sans impôt ecclésiastique.
+    // Source : calculateur officiel de l'AFC (swisstaxcalculator.estv.admin.ch), relevé le 11.12.2026.
+    // Montants en CHF pour un revenu imposable (au sens de l'IFD) de revenuS (personne seule)
+    // ou revenuM (couple marié, un revenu) ; interpolation linéaire entre deux points.
+    annee:2026,
+  revenuS:[9291,12388,15485,19356,23901,28317,32862,41655,50386,59212,67899,76394,85101,102495,119903,146904,174304,219899,265497,356702,447899,630300,903904],
+  revenuM:[8856,11808,14760,18450,22140,25830,29520,36900,45700,54500,63200,71700,80400,97800,115200,142200,169600,215200,260800,352000,443200,625600,899200],
+  cantons:{
+    AG:{s:[0,0,0,143,697,1202,1831,3130,4490,5949,7448,8971,10611,13901,17268,22641,28094,37582,47109,66186,86149,126077,185968],m:[0,0,0,0,40,282,522,1234,2006,2921,3960,5062,6275,8963,11847,16563,21658,30279,39292,57441,76478,114591,173677]},
+    AI:{s:[52,169,353,684,1091,1542,2028,3049,4128,5214,6286,7384,8593,11055,13504,17188,20729,26484,32029,43119,54209,76389,109659],m:[0,3,58,184,339,531,781,1390,2166,3069,4031,5060,6147,8463,10773,14288,17990,24228,30466,42399,53857,76036,109307]},
+    AR:{s:[0,78,411,962,1574,2161,2888,4321,5861,7477,9170,10894,12672,16370,20079,25880,31761,41547,51212,68759,86306,121400,174041],m:[0,0,0,0,151,533,1036,2160,3397,4703,6136,7700,9347,12843,16441,22077,27754,37503,47289,66860,85795,120889,173530]},
+    BE:{s:[0,44,408,1243,2006,2803,3702,5473,7241,9029,10760,12701,14665,18807,23206,30206,37468,49996,62830,88905,115259,168648,248943],m:[0,0,0,238,657,1223,1820,3369,5095,6621,8115,9647,11336,14776,18587,24815,31711,43611,55726,80821,107158,160455,240749]},
+    BL:{s:[0,0,0,485,1048,1701,2449,4189,6158,8238,10408,12659,15018,19933,25035,32883,40851,54288,67888,95468,123451,180322,267279],m:[0,0,0,150,188,224,259,939,1988,3271,4750,6401,8233,12228,16455,23227,30388,42981,56029,82510,109396,164077,247754]},
+    BS:{s:[0,0,0,0,0,882,1828,3676,5524,7372,9220,11088,12958,16738,20496,26208,31962,41538,53046,78080,103844,155372,232664],m:[0,0,0,0,0,0,0,0,756,2604,4452,6322,8190,11970,15730,21442,27196,36772,46348,65500,84652,132992,209814]},
+    FR:{s:[0,0,236,624,1256,1973,2799,4729,6668,8553,10527,12628,14731,18940,23410,30917,38912,51583,62418,84086,105756,149094,214102],m:[0,0,0,119,229,475,845,2049,3438,4946,6455,7970,9616,13337,17017,23309,29971,41162,53301,79728,104687,148025,213032]},
+    GE:{s:[25,25,25,25,498,1146,1920,3598,5489,7495,9547,11600,13783,18274,22765,29853,37113,49745,62446,88988,116445,173038,259707],m:[25,25,25,25,25,25,25,25,809,2072,3634,5329,7113,11078,15252,21590,28199,39614,51111,75324,100601,152148,234131]},
+    GL:{s:[0,0,164,744,1260,1844,2456,3837,5218,6751,8326,9865,11440,14591,17927,23141,28764,38395,48141,69056,90792,129068,185208],m:[0,0,0,0,182,610,1051,1969,3142,4367,5731,7066,8429,11415,14563,19453,24413,33151,41956,61189,80540,122372,184574]},
+    GR:{s:[0,0,0,0,255,732,1353,2700,4222,5856,7492,9164,10874,14318,17847,23337,28853,38046,47320,65919,84667,122752,178572],m:[0,0,0,0,0,0,0,41,820,1999,3273,4631,6098,9328,12655,17785,23007,31837,41030,59416,77848,114951,171338]},
+    JU:{s:[0,0,158,547,1171,1830,2502,4128,5812,7630,9682,11757,13832,18202,22928,30109,37343,49505,62043,87122,112200,162355,237590],m:[0,0,0,0,0,175,518,1554,2910,4265,5954,7697,9439,13013,17070,23233,29443,40093,52433,77113,101795,151952,227185]},
+    LU:{s:[50,50,50,134,514,1158,1872,3322,4788,6078,7340,8572,9834,12356,14944,19056,23296,30822,38492,53832,69172,99852,145870],m:[50,50,50,50,50,50,84,818,2128,3432,4724,6004,7270,9540,12062,16056,20528,28198,35868,51206,66546,97226,143246]},
+    NE:{s:[0,0,178,636,1358,2422,3486,5645,7735,9826,11960,14108,16370,21044,25890,33672,41737,54865,66383,89641,113269,161049,232720],m:[0,0,0,0,79,302,634,1658,3452,5752,7880,9790,11745,15745,19921,26663,33840,46277,59300,86198,111385,157614,228513]},
+    NW:{s:[50,50,159,536,1035,1616,2199,3408,4616,5863,7099,8349,9624,12252,14873,19080,23396,29616,35835,48274,60714,85594,122913],m:[50,50,50,50,78,198,442,1156,2204,3366,4540,5757,6979,9464,11995,15937,20108,27125,34360,47999,60438,85318,122636]},
+    OW:{s:[0,0,51,807,1459,2087,2700,3942,5183,6309,7423,8510,9624,11851,14078,17534,21040,26876,32712,44384,56055,79398,114414],m:[0,0,0,0,346,858,1356,2380,3391,4607,5823,7026,8140,10367,12593,16049,19556,25391,31227,42899,54570,77914,112929]},
+    SG:{s:[0,0,68,627,1298,1939,2595,4161,5871,7582,9459,11448,13438,17478,21567,27780,34039,44455,54849,73687,92523,130199,186710],m:[0,0,0,0,0,0,408,1488,2770,4053,5336,6813,8554,12053,15527,21481,27607,37898,48315,69148,89981,129506,186018]},
+    SH:{s:[60,60,167,461,906,1394,1914,3033,4217,5498,6865,8312,9834,12877,15920,20707,25915,34355,41533,55888,70244,98956,142024],m:[60,60,60,60,60,166,401,1173,2041,3050,4158,5131,6230,8648,11238,15676,20466,28442,36419,53691,69662,98374,141441]},
+    SO:{s:[50,50,83,665,1252,2038,2929,4746,6650,8586,10551,12491,14462,18423,22746,29453,36249,47576,58904,80780,101464,142832,204884],m:[100,100,100,100,100,239,667,1600,2873,4555,6333,8088,9930,13689,17564,23688,29893,40764,52091,74745,97399,142294,204347]},
+    SZ:{s:[0,0,0,51,251,542,922,1879,2711,3576,4472,5425,6414,8415,10405,13428,16473,21541,26609,39374,52114,73797,106321],m:[0,0,0,0,0,0,0,168,756,1563,2484,3465,4405,6120,7915,10829,13879,18947,24015,34153,44289,68150,105323]},
+    TG:{s:[0,0,0,366,942,1604,2282,3685,5231,6777,8306,9799,11327,14590,17867,22949,28285,37442,46598,64911,83224,119850,174789],m:[0,0,0,0,0,0,161,854,2003,3328,4631,5918,7378,10438,13496,18240,23058,31643,40229,57832,76145,112772,167712]},
+    TI:{s:[40,40,40,321,826,1206,1705,3248,4962,6770,8725,10728,12745,16887,21234,28126,35017,46528,58695,83408,108070,157354,231281],m:[80,80,80,80,80,80,395,983,1640,2774,4106,5758,7516,11421,15814,22246,29055,40915,53352,78833,104620,156192,231847]},
+    UR:{s:[70,70,70,626,1271,1883,2494,3714,4935,6156,7357,8541,9744,12153,14562,18301,22089,28402,34716,47342,59969,85222,123102],m:[70,70,70,70,70,70,624,1845,3067,4288,5487,6671,7874,10284,12693,16432,20220,26533,32846,45473,58100,83353,121233]},
+    VD:{s:[0,0,0,0,131,713,1567,3752,6549,9007,10933,12875,15020,19535,24350,32074,40192,54367,69303,100888,132799,188273,270354],m:[0,0,0,0,0,0,0,635,2060,4343,6948,9436,11093,14623,18348,24686,31726,44293,57327,84782,114040,176691,268985]},
+    VS:{s:[34,34,34,34,142,667,1614,3685,5127,6782,8581,10463,12556,16965,22013,30561,39533,51477,63184,87573,111499,157099,225499],m:[34,34,34,34,34,62,554,1736,2922,3935,5077,6249,7567,10374,13570,19819,28698,40716,52396,76730,100749,146349,214749]},
+    ZG:{s:[0,0,0,30,148,311,480,868,1325,1861,2433,2998,3620,5078,6766,10090,13284,18042,22785,32270,41754,60723,89178],m:[0,0,0,0,0,0,0,77,327,656,995,1355,1751,2643,3708,5538,7663,12070,17692,28388,37873,56843,85297]},
+    ZH:{s:[24,89,251,666,1060,1488,1970,3040,4246,5565,7039,8494,10147,13497,17029,22843,29293,40485,52195,77517,102890,153633,229749],m:[48,48,48,100,296,566,859,1612,2537,3598,4715,5984,7288,9941,12920,17846,23124,32734,43058,65697,90685,141430,217544]}
+  }
+  },
   immo:{
     // Pratique des banques suisses (directives ASB / FINMA) — hypothèses usuelles, varient selon la banque
     fondsPropresMin:20,                    // % du prix
@@ -1470,13 +1507,14 @@ const PAY = {
 const PAY_LEGEND = `<b>Paiement</b> — <b>⚡ Prélevé directement</b> : débité du compte salaire dès réception du salaire (ordre permanent, LSV, eBill). · <b>🏦 Via sous-compte</b> : vous virez chaque mois une provision sur un sous-compte, qui règle la facture en entier à l'échéance (idéal pour les factures trimestrielles ou annuelles). · <b>💳 Au fil du mois</b> : carte, Twint, cash.`;
 const PLACEHOLDER = {fixes:"Ex. Loyer, Netflix, Serafe…", variables:"Ex. Courses, restaurants, vacances…", epargne:"Ex. Compte épargne, fonds d'urgence…"};
 
+// Noms des cantons (le calcul de l'impôt utilise LEGAL.cantonal)
 const CANTONS = {
-  ZH:["Zurich",8],BE:["Berne",12],LU:["Lucerne",8],UR:["Uri",7],SZ:["Schwytz",6],
-  OW:["Obwald",7],NW:["Nidwald",6],GL:["Glaris",9],ZG:["Zoug",5],FR:["Fribourg",11],
-  SO:["Soleure",11],BS:["Bâle-Ville",11],BL:["Bâle-Campagne",11],SH:["Schaffhouse",9],
-  AR:["Appenzell Rh.-Ext.",9],AI:["Appenzell Rh.-Int.",7],SG:["Saint-Gall",9],GR:["Grisons",9],
-  AG:["Argovie",9],TG:["Thurgovie",9],TI:["Tessin",10],VD:["Vaud",12],VS:["Valais",10],
-  NE:["Neuchâtel",13],GE:["Genève",12],JU:["Jura",13]
+  ZH:["Zurich"],BE:["Berne"],LU:["Lucerne"],UR:["Uri"],SZ:["Schwytz"],
+  OW:["Obwald"],NW:["Nidwald"],GL:["Glaris"],ZG:["Zoug"],FR:["Fribourg"],
+  SO:["Soleure"],BS:["Bâle-Ville"],BL:["Bâle-Campagne"],SH:["Schaffhouse"],
+  AR:["Appenzell Rh.-Ext."],AI:["Appenzell Rh.-Int."],SG:["Saint-Gall"],GR:["Grisons"],
+  AG:["Argovie"],TG:["Thurgovie"],TI:["Tessin"],VD:["Vaud"],VS:["Valais"],
+  NE:["Neuchâtel"],GE:["Genève"],JU:["Jura"]
 };
 
 const INS_TYPES = {
@@ -1499,7 +1537,7 @@ function blankState(){
     historique:[],                      // [{mois:'AAAA-MM', date, actifs, dettes, nette}]
     dettes:[],                          // [{nom, type, restant, taux, mensualite, duree}]
     pilierCfg:{type:"caisse",plafond:String(LEGAL.pilier3a.avecCaisse),versement:"",pay:"direct"},
-    impots:{statut:"single",canton:"VD",enfants:"0",revenu:"",deductions:"0",tauxCanton:"",pay:"souscompte",marginal:""},
+    impots:{statut:"single",canton:"VD",enfants:"0",revenu:"",deductions:"0",communePct:"",pay:"souscompte",marginal:""},
     budgetModel:"503020",
     profil:{},                          // réponses au questionnaire investisseur { idQuestion: valeur }
     strategie:{capital:"",mensuel:""},  // montants à investir saisis à la main (vide = calcul automatique)
@@ -1808,7 +1846,7 @@ function renderLPP(C){
   if(L.retraitCapital==='oui') warns.push(`⏳ <b>Règle des ${regle} ans</b> : les prestations issues d'un rachat ne peuvent pas être retirées en capital pendant ${regle} ans. Si vous retirez du capital avant (retraite en capital, achat immobilier), la déduction fiscale peut être annulée.`);
   else if(ansRet!=null && ansRet<N-1+regle) warns.push(`⏳ <b>Règle des ${regle} ans</b> : votre retraite est prévue dans ${Math.max(0,ansRet)} an${ansRet>1?'s':''}. Un rachat fait moins de ${regle} ans avant un retrait en capital n'est pas admis fiscalement ; il reste possible si vous prenez une <b>rente</b>.`);
   let wh=warns.map(w=>`<div class="warn">${w}</div>`).join('');
-  if(!C.margSaisi) wh+=`<div class="info">💡 L'économie est calculée avec un taux cantonal fixe : elle est probablement <b>sous-estimée</b>, car l'impôt cantonal est progressif. Pour plus de précision, indiquez votre taux marginal dans l'onglet 🧾 Impôts.</div>`;
+  if(!C.margSaisi) wh+=`<div class="info">💡 L'économie est calculée avec le barème progressif ${LEGAL.cantonal.annee} du chef-lieu de votre canton. Pour plus de précision, indiquez votre taux marginal (calculateur de votre canton) dans l'onglet 🧾 Impôts.</div>`;
   wh+=`<p class="small muted">Si vous avez déjà retiré de l'argent de la caisse pour un logement (EPL), il doit en principe être remboursé avant un nouveau rachat. La « rente en plus » suppose le même taux de conversion et les intérêts jusqu'à 65 ans.</p>`;
   document.getElementById('lpp_sWarn').innerHTML=wh;
 
@@ -2507,12 +2545,7 @@ function buildCantonSelect(){
   const s=document.getElementById('i_canton');
   s.innerHTML=Object.entries(CANTONS).map(([k,v])=>`<option value="${k}">${v[0]} (${k})</option>`).join('');
 }
-function onCantonChange(){
-  const c=document.getElementById('i_canton').value;
-  document.getElementById('i_tauxCanton').value = CANTONS[c][1];
-  state.impots.tauxCanton = CANTONS[c][1];
-  calc();
-}
+function onCantonChange(){ calc(); }
 // Impôt fédéral direct (barème dans LEGAL.impots) — estimation
 function ifd(taxable, statut, enfants){
   if(taxable<=0) return 0;
@@ -2536,8 +2569,22 @@ function deductionsForfait(salaireNetAn, statut, enfants){
   const primes = (couple ? (sans?L.primesCoupleSans:L.primesCouple) : (sans?L.primesSeulSans:L.primesSeul)) + enfants*L.primesEnfant;
   return {fraisPro, primes, total:fraisPro+primes};
 }
-function taxTotal(taxable, statut, tauxCC){
-  return ifd(taxable,statut) + Math.max(0,taxable)*tauxCC/100;
+// Impôt cantonal + communal (barème progressif 2026 du chef-lieu, LEGAL.cantonal), ajusté selon la commune
+function impotCantonal(taxable, statut, enfants){
+  if(taxable<=0) return 0;
+  const K=LEGAL.cantonal, I=state.impots||{}, c=K.cantons[I.canton]||K.cantons.VD;
+  if(enfants==null) enfants=Math.max(0,Math.round(num(I.enfants)));
+  const famille=statut==='couple' || enfants>0;   // barème des couples (splitting) aussi pour les parents seuls
+  const xs=famille?K.revenuM:K.revenuS, ys=famille?c.m:c.s, n=xs.length;
+  let t;
+  if(taxable<=xs[0]) t=ys[0];
+  else if(taxable>=xs[n-1]) t=ys[n-1]+(taxable-xs[n-1])*(ys[n-1]-ys[n-2])/(xs[n-1]-xs[n-2]);
+  else { let k=1; while(taxable>xs[k]) k++; t=ys[k-1]+(taxable-xs[k-1])*(ys[k]-ys[k-1])/(xs[k]-xs[k-1]); }
+  const pctCommune = I.communePct!=='' && I.communePct!=null && num(I.communePct)>0 ? num(I.communePct) : 100;
+  return Math.max(0,t)*pctCommune/100;
+}
+function taxTotal(taxable, statut){
+  return ifd(taxable,statut) + impotCantonal(taxable,statut);
 }
 
 /* =================== EXPORT / IMPORT / SAVE =================== */
@@ -2553,7 +2600,7 @@ function pull(){ // lire les champs simples dans state
     social:val('r_social'),netManuel:document.getElementById('r_netManuel').checked,netVal:val('r_netVal')};
   state.pilierCfg={type:val('p_type'),plafond:val('p_plafond'),versement:val('p_versement'),pay:val('p_pay')};
   state.impots={statut:val('i_statut'),canton:val('i_canton'),enfants:val('i_enfants'),
-    revenu:val('i_revenu'),deductions:val('i_deductions'),tauxCanton:val('i_tauxCanton'),pay:val('i_pay'),marginal:val('i_marginal')};
+    revenu:val('i_revenu'),deductions:val('i_deductions'),communePct:val('i_communePct'),pay:val('i_pay'),marginal:val('i_marginal')};
   state.strategie={capital:val('s_capital'),mensuel:val('s_mensuel')};
   for(const g in FIELDS){ state[g]=state[g]||{}; FIELDS[g].forEach(f=>{ state[g][f]=val(g+'_'+f); }); }
 }
@@ -2566,7 +2613,7 @@ function push(){ // écrire state dans les champs
   setV('p_pay',state.pilierCfg.pay);
   setV('i_statut',state.impots.statut); setV('i_canton',state.impots.canton); setV('i_enfants',state.impots.enfants);
   setV('i_revenu',state.impots.revenu); setV('i_deductions',state.impots.deductions);
-  setV('i_tauxCanton',state.impots.tauxCanton||CANTONS[state.impots.canton][1]);
+  setV('i_communePct',state.impots.communePct);
   setV('i_pay',state.impots.pay); setV('i_marginal',state.impots.marginal);
   setV('s_capital',state.strategie.capital); setV('s_mensuel',state.strategie.mensuel);
   for(const g in FIELDS) FIELDS[g].forEach(f=>setV(g+'_'+f,state[g][f]));
@@ -2647,13 +2694,13 @@ function calc(){
   const enfants=num(state.impots.enfants);
   const deducEnfants=enfants*LEGAL.impots.deductionEnfant; // déduction sociale indicative par enfant
   const autresDe=num(state.impots.deductions);
-  const tauxCC=num(state.impots.tauxCanton||CANTONS[state.impots.canton][1]);
+
   // Salaire net (hors « autres revenus ») : base des frais professionnels forfaitaires
   const salaireNetAn = num(state.impots.revenu)>0 ? revImp : Math.max(0, netAnnuel - autres*12);
   const forfait=deductionsForfait(salaireNetAn, statut, enfants);
   const taxable=Math.max(0, revImp - versement3a - deducEnfants - forfait.total - autresDe);
   const tIFD=ifd(taxable,statut);
-  const tCC=taxable*tauxCC/100;
+  const tCC=impotCantonal(taxable,statut);
   const tTot=tIFD+tCC;
   const moyen = revImp>0 ? tTot/revImp*100 : 0;
   setText('i_imposable',CHF(taxable));
@@ -2668,7 +2715,7 @@ function calc(){
   // Économie d'impôt d'une déduction x : taux marginal saisi s'il existe, sinon différence d'impôt estimée
   const margSaisi=num(state.impots.marginal);
   const ecoDeduction=(x,base=taxable)=> margSaisi>0 ? Math.min(Math.max(0,x),base)*margSaisi/100
-    : taxTotal(base,statut,tauxCC)-taxTotal(Math.max(0,base-x),statut,tauxCC);
+    : taxTotal(base,statut)-taxTotal(Math.max(0,base-x),statut);
   const eco = ecoDeduction(versement3a, taxable+versement3a);
   const marginal = versement3a>0 ? eco/versement3a*100 : 0;
   const totalPilier=state.pilier.reduce((s,i)=>s+num(i.balance),0);
@@ -2738,12 +2785,12 @@ function calc(){
   const ctx={netMois,reste,depensesMois,totCash,versement3a,plafond3a:num(state.pilierCfg.plafond),soldeEpargne,
     placements:state.comptes.filter(c=>c.cat==='placement').reduce((s,c)=>s+num(c.balance),0),
     dettes:state.dettes.filter(d=>num(d.restant)>0).map(d=>({label:d.nom,balance:d.restant,type:d.type,taux:d.taux})),
-    impot:x=>taxTotal(x,statut,tauxCC), ecoDeduction, margSaisi, taxable};
+    impot:x=>taxTotal(x,statut), ecoDeduction, margSaisi, taxable};
   const age=ageActuel();
   setText('perso_ageTxt', age!=null ? `Âge : ${age} ans · sert pour la retraite, l'immobilier et le profil investisseur.` : "Sert pour la retraite, l'immobilier et le profil investisseur.");
   if(age!=null) state.profil.age=trancheAge(age); // le profil reprend l'âge au lieu de le redemander
   const prof=computeProfile(state.profil,ctx);
-  Object.assign(ctx,{prof, age, netAnnuel, brutAnnuel, salaireVerse, totalPilier, actifs, dettesTotal:dettes, statut, tauxCC, enfants,
+  Object.assign(ctx,{prof, age, netAnnuel, brutAnnuel, salaireVerse, totalPilier, actifs, dettesTotal:dettes, statut, enfants,
     impotsMois, epargne3aMois, totFixes, totVar, totAss});
   ctx.inv=computeInvest(prof,ctx);
   ctx.lpp=computeLPP(ctx);
@@ -3255,7 +3302,7 @@ function exampleState(){
     {label:"Compte épargne",cat:"epargne",balance:"15000"},
     {label:"Placements / titres",cat:"placement",balance:"8000"}
   ];
-  s.impots={statut:"single",canton:"VD",enfants:"0",revenu:"",deductions:"0",tauxCanton:String(CANTONS.VD[1]),pay:"souscompte"};
+  s.impots={statut:"single",canton:"VD",enfants:"0",revenu:"",deductions:"0",communePct:"",pay:"souscompte"};
   s.budgetModel="503020";
   s.perso={naissance:"1986"};
   s.dettes=[
@@ -3302,7 +3349,6 @@ function init(){
   if(saved){ try{ state=normalizeState(JSON.parse(saved)); }catch(e){ state=exampleState(); } }
   else { state=exampleState(); } // 1re ouverture : on pré-remplit avec l'exemple
   push();
-  if(!state.impots.tauxCanton) document.getElementById('i_tauxCanton').value=CANTONS[state.impots.canton][1];
   calc();
 }
 window.addEventListener('DOMContentLoaded',init);
